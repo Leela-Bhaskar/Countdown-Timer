@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vue Countdown Timer</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vue.js 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Use Inter font family */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Animation for the number "tick" */
+        .tick-animation {
+            animation: tick 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes tick {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.2) translateY(-2px);
+                opacity: 0.8;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 flex items-center justify-center min-h-screen">
+
+    <!-- Root element for the Vue application -->
+    <div id="app" class="text-center p-8 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-w-lg w-full mx-4 transition-colors duration-300">
+        <h1 class="text-4xl font-bold mb-4 text-indigo-600 dark:text-indigo-400">New Year Countdown</h1>
+        <p class="text-gray-600 dark:text-gray-400 mb-8">Time remaining until January 1, 2026</p>
+        
+        <!-- Countdown Timer Component Usage -->
+        <countdown-timer :target-date="targetDate"></countdown-timer>
+    </div>
+
+    <script>
+        // Main Vue Application
+        const { createApp, ref, onMounted, onUnmounted, computed, watch } = Vue;
+
+        // 1. Define the CountdownTimer component
+        const CountdownTimer = {
+            props: {
+                // The target date for the countdown, passed as a string or Date object
+                targetDate: {
+                    type: [String, Date],
+                    required: true
+                }
+            },
+            setup(props) {
+                // Reactive state for the time remaining
+                const now = ref(new Date());
+                
+                // Reactive state for triggering animations
+                const secondsTick = ref(false);
+                const minutesTick = ref(false);
+                const hoursTick = ref(false);
+                const daysTick = ref(false);
+                
+                // Update the current time every second
+                let timerInterval = null;
+                onMounted(() => {
+                    timerInterval = setInterval(() => {
+                        now.value = new Date();
+                    }, 1000);
+                });
+
+                // Clean up the interval when the component is unmounted
+                onUnmounted(() => {
+                    clearInterval(timerInterval);
+                });
+
+                // Computed property to calculate the time difference
+                const timeRemaining = computed(() => {
+                    const target = new Date(props.targetDate);
+                    const difference = target.getTime() - now.value.getTime();
+
+                    // If the countdown is over, return all zeros
+                    if (difference <= 0) {
+                        clearInterval(timerInterval); // Stop the timer
+                        return { days: 0, hours: 0, minutes: 0, seconds: 0 };
+                    }
+
+                    // Calculate days, hours, minutes, and seconds
+                    const days = Math.floor(difference / (1000 * 60 * 60 * 24));
+                    const hours = Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                    const minutes = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
+                    const seconds = Math.floor((difference % (1000 * 60)) / 1000);
+
+                    return { days, hours, minutes, seconds };
+                });
+                
+                // Watch for changes in time and trigger animations
+                watch(() => timeRemaining.value.seconds, () => {
+                    secondsTick.value = true;
+                    setTimeout(() => secondsTick.value = false, 600);
+                });
+                watch(() => timeRemaining.value.minutes, () => {
+                    minutesTick.value = true;
+                    setTimeout(() => minutesTick.value = false, 600);
+                });
+                watch(() => timeRemaining.value.hours, () => {
+                    hoursTick.value = true;
+                    setTimeout(() => hoursTick.value = false, 600);
+                });
+                watch(() => timeRemaining.value.days, () => {
+                    daysTick.value = true;
+                    setTimeout(() => daysTick.value = false, 600);
+                });
+
+                // Helper to add leading zeros for single-digit numbers
+                const formatNumber = (num) => num.toString().padStart(2, '0');
+
+                return {
+                    timeRemaining,
+                    formatNumber,
+                    secondsTick,
+                    minutesTick,
+                    hoursTick,
+                    daysTick
+                };
+            },
+            // The template defines the HTML structure of the component
+            template: `
+                <div class="flex justify-center items-center space-x-2 sm:space-x-4">
+                    <!-- Days -->
+                    <div class="flex flex-col items-center justify-center bg-gray-200 dark:bg-gray-700 p-4 rounded-xl w-20 h-20 sm:w-28 sm:h-28 transition-colors duration-300">
+                        <span :class="{ 'tick-animation': daysTick }" class="text-3xl sm:text-5xl font-bold text-indigo-500 dark:text-indigo-300 transition-colors duration-300">{{ formatNumber(timeRemaining.days) }}</span>
+                        <span class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 uppercase transition-colors duration-300">Days</span>
+                    </div>
+                    
+                    <!-- Hours -->
+                    <div class="flex flex-col items-center justify-center bg-gray-200 dark:bg-gray-700 p-4 rounded-xl w-20 h-20 sm:w-28 sm:h-28 transition-colors duration-300">
+                        <span :class="{ 'tick-animation': hoursTick }" class="text-3xl sm:text-5xl font-bold text-indigo-500 dark:text-indigo-300 transition-colors duration-300">{{ formatNumber(timeRemaining.hours) }}</span>
+                        <span class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 uppercase transition-colors duration-300">Hours</span>
+                    </div>
+
+                    <!-- Minutes -->
+                    <div class="flex flex-col items-center justify-center bg-gray-200 dark:bg-gray-700 p-4 rounded-xl w-20 h-20 sm:w-28 sm:h-28 transition-colors duration-300">
+                        <span :class="{ 'tick-animation': minutesTick }" class="text-3xl sm:text-5xl font-bold text-indigo-500 dark:text-indigo-300 transition-colors duration-300">{{ formatNumber(timeRemaining.minutes) }}</span>
+                        <span class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 uppercase transition-colors duration-300">Minutes</span>
+                    </div>
+
+                    <!-- Seconds -->
+                    <div class="flex flex-col items-center justify-center bg-gray-200 dark:bg-gray-700 p-4 rounded-xl w-20 h-20 sm:w-28 sm:h-28 transition-colors duration-300">
+                        <span :class="{ 'tick-animation': secondsTick }" class="text-3xl sm:text-5xl font-bold text-indigo-500 dark:text-indigo-300 transition-colors duration-300">{{ formatNumber(timeRemaining.seconds) }}</span>
+                        <span class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 uppercase transition-colors duration-300">Seconds</span>
+                    </div>
+                </div>
+            `
+        };
+
+        // 2. Create and mount the root Vue instance
+        const app = createApp({
+            setup() {
+                // Set a target date for the countdown timer
+                const targetDate = ref('2026-01-01T00:00:00');
+                
+                return {
+                    targetDate
+                };
+            }
+        });
+
+        // Register the CountdownTimer component globally
+        app.component('countdown-timer', CountdownTimer);
+
+        // Mount the application to the #app element
+        app.mount('#app');
+
+    </script>
+</body>
+</html>
